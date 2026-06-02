@@ -21,11 +21,11 @@ dependencies = [
 dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
 
 [project.scripts]
-meeting-agent = "src.main:main"
+meeting-agent = "meeting_agent.main:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["src*"]
+include = ["meeting_agent*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -8,10 +8,10 @@ from __future__ import annotations
 import os
 import pytest
 
-from src.models.meeting import MeetingPlatform, Transcript, TranscriptSegment
-from src.models.output import MeetingAnalysis, Priority
-from src.integrations.ms_teams import _parse_vtt, _extract_speaker
-from src.integrations.zoom import _parse_zoom_vtt
+from meeting_agent.models.meeting import MeetingPlatform, Transcript, TranscriptSegment
+from meeting_agent.models.output import MeetingAnalysis, Priority
+from meeting_agent.integrations.ms_teams import _parse_vtt, _extract_speaker
+from meeting_agent.integrations.zoom import _parse_zoom_vtt
 
 
 # ---------------------------------------------------------------------------
@@ -123,7 +123,7 @@ around session expiry. Bob, can you address those by Thursday?
 )
 def test_analyze_transcript_integration():
     """Integration test: verifies Claude returns a valid MeetingAnalysis."""
-    from src.agent.analyzer import TranscriptAnalyzer
+    from meeting_agent.agent.analyzer import TranscriptAnalyzer
 
     transcript = Transcript(
         meeting_id="sprint-review-001",
