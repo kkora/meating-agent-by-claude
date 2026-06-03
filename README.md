@@ -26,6 +26,8 @@ Output is printed in the terminal and saved as `.json` + `.md` files.
 
 You only need the key for the provider you choose. Ollama needs no key — just a running local server.
 
+See [Model Reference](#model-reference) below for the full list of supported models per provider.
+
 ---
 
 ## Prerequisites
@@ -273,6 +275,123 @@ meeting-agent teams [OPTIONS] USER_ID MEETING_ID
 meeting-agent zoom [OPTIONS] MEETING_ID
   --provider -p / --model -m / --output-dir / --no-save / -v
 ```
+
+---
+
+## Model Reference
+
+### Claude (Anthropic)
+
+| Model | Speed | Best for |
+|---|---|---|
+| `claude-opus-4-8` | Slow | Best quality, long-horizon reasoning |
+| `claude-opus-4-7` | Slow | Previous Opus — strong agentic work |
+| `claude-opus-4-6` | Slow | Older Opus, still very capable |
+| `claude-sonnet-4-6` | Fast | Best speed/quality balance |
+| `claude-haiku-4-5` | Fastest | Simple transcripts, cost-sensitive |
+
+```bash
+meeting-agent local transcript.vtt --provider claude --model claude-sonnet-4-6
+meeting-agent local transcript.vtt --provider claude --model claude-haiku-4-5
+```
+
+---
+
+### OpenAI
+
+| Model | Speed | Best for |
+|---|---|---|
+| `gpt-4o` | Fast | Best quality + speed balance |
+| `gpt-4o-mini` | Fastest | Cost-efficient, shorter transcripts |
+| `o1` | Slow | Deep reasoning tasks |
+| `o1-mini` | Medium | Reasoning on a budget |
+| `o3-mini` | Medium | Latest lightweight reasoning model |
+
+```bash
+meeting-agent local transcript.vtt --provider openai --model gpt-4o-mini
+meeting-agent local transcript.vtt --provider openai --model o1-mini
+```
+
+---
+
+### Gemini (Google)
+
+| Model | Speed | Best for |
+|---|---|---|
+| `gemini-2.0-flash` | Fastest | Default — great quality/speed |
+| `gemini-2.0-flash-lite` | Fastest | Most cost-efficient |
+| `gemini-1.5-pro` | Medium | Long transcripts (1M token context) |
+| `gemini-1.5-flash` | Fast | Balanced quality and speed |
+| `gemini-1.5-flash-8b` | Fastest | Lightweight, shorter transcripts |
+
+```bash
+meeting-agent local transcript.vtt --provider gemini --model gemini-1.5-pro
+meeting-agent local transcript.vtt --provider gemini --model gemini-2.0-flash-lite
+```
+
+---
+
+### OpenRouter
+
+OpenRouter routes to 100+ models from different providers through one API key.
+Full model list: https://openrouter.ai/models
+
+| Model | Provider | Notes |
+|---|---|---|
+| `anthropic/claude-opus-4-8` | Anthropic | Best quality |
+| `anthropic/claude-sonnet-4-6` | Anthropic | Fast + capable |
+| `openai/gpt-4o` | OpenAI | Strong all-rounder |
+| `openai/gpt-4o-mini` | OpenAI | Budget option |
+| `google/gemini-2.0-flash` | Google | Fast and cheap |
+| `google/gemini-pro-1.5` | Google | Long context |
+| `meta-llama/llama-3.3-70b-instruct` | Meta | Open-weight, good JSON |
+| `meta-llama/llama-3.1-8b-instruct` | Meta | Fast, small |
+| `mistralai/mistral-large` | Mistral | Strong European model |
+| `mistralai/mistral-small` | Mistral | Lightweight |
+| `qwen/qwen-2.5-72b-instruct` | Alibaba | Excellent at structured output |
+| `deepseek/deepseek-r1` | DeepSeek | Strong reasoning |
+| `deepseek/deepseek-chat` | DeepSeek | Fast, affordable |
+| `microsoft/phi-4` | Microsoft | Small but capable |
+
+```bash
+meeting-agent local transcript.vtt --provider openrouter --model google/gemini-2.0-flash
+meeting-agent local transcript.vtt --provider openrouter --model qwen/qwen-2.5-72b-instruct
+meeting-agent local transcript.vtt --provider openrouter --model deepseek/deepseek-r1
+```
+
+---
+
+### Ollama (local)
+
+Pull models with `ollama pull <model>` before use. Larger models follow the JSON schema more reliably.
+
+| Model | Size | Best for |
+|---|---|---|
+| `llama3.2` | 2 GB | Default — fast, good quality |
+| `llama3.2:1b` | 1 GB | Fastest, basic summaries |
+| `llama3.1:8b` | 5 GB | Better quality |
+| `llama3.1:70b` | 40 GB | Near-GPT-4 quality |
+| `qwen2.5:7b` | 4 GB | Great JSON adherence |
+| `qwen2.5:14b` | 9 GB | Better structured output |
+| `qwen2.5:32b` | 20 GB | Best local quality |
+| `mistral` | 4 GB | Reliable, well-tested |
+| `mistral-nemo` | 7 GB | Improved Mistral |
+| `phi4` | 9 GB | Microsoft's compact model |
+| `phi3` | 2 GB | Lightweight, decent quality |
+| `gemma2` | 5 GB | Google's open model |
+| `gemma2:27b` | 16 GB | Larger Gemma |
+| `deepseek-r1:7b` | 4 GB | Reasoning model, small |
+| `deepseek-r1:14b` | 9 GB | Better reasoning |
+
+```bash
+ollama pull qwen2.5:14b
+meeting-agent local transcript.vtt --provider ollama --model qwen2.5:14b
+
+ollama pull deepseek-r1:14b
+meeting-agent local transcript.vtt --provider ollama --model deepseek-r1:14b -v
+```
+
+> **Tip:** If you get a `KeyError: 'notes'` error, the model ignored the JSON schema. Switch to a larger model (`qwen2.5:14b` or `qwen2.5:32b`) or a cloud provider.
 
 ---
 
