@@ -139,6 +139,7 @@ DEFAULT_MODELS: dict[str, str] = {
     "openai":      "gpt-4o",
     "gemini":      "gemini-1.5-pro",
     "openrouter":  "anthropic/claude-opus-4-8",
+    "ollama":      "llama3.2",
 }
 
 PROVIDER_NAMES = list(DEFAULT_MODELS.keys())
@@ -244,8 +245,15 @@ def create_provider(
             raise ValueError("GOOGLE_API_KEY is not set. Add it to your .env file.")
         return GeminiProvider(settings.google_api_key, effective_model)
 
-    # openrouter
-    from .openrouter_provider import OpenRouterProvider
-    if not settings.openrouter_api_key:
-        raise ValueError("OPENROUTER_API_KEY is not set. Add it to your .env file.")
-    return OpenRouterProvider(settings.openrouter_api_key, effective_model)
+    if name == "openrouter":
+        from .openrouter_provider import OpenRouterProvider
+        if not settings.openrouter_api_key:
+            raise ValueError("OPENROUTER_API_KEY is not set. Add it to your .env file.")
+        return OpenRouterProvider(settings.openrouter_api_key, effective_model)
+
+    # ollama — no API key required, just a running Ollama server
+    from .ollama_provider import OllamaProvider
+    return OllamaProvider(
+        model=effective_model,
+        base_url=getattr(settings, "ollama_base_url", "http://localhost:11434/v1"),
+    )

@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     zoom_client_id: Optional[str] = Field(default=None, alias="ZOOM_CLIENT_ID")
     zoom_client_secret: Optional[str] = Field(default=None, alias="ZOOM_CLIENT_SECRET")
 
+    # Ollama (local) — no API key needed, just a running Ollama server
+    ollama_base_url: str = Field(default="http://localhost:11434/v1", alias="OLLAMA_BASE_URL")
+
     # Output
     output_dir: Path = Field(default=Path("./output"), alias="OUTPUT_DIR")
 
@@ -36,12 +39,13 @@ class Settings(BaseSettings):
     def zoom_configured(self) -> bool:
         return all([self.zoom_account_id, self.zoom_client_id, self.zoom_client_secret])
 
-    def configured_providers(self) -> dict[str, bool]:
+    def configured_providers(self) -> dict[str, bool | str]:
         return {
             "claude":     bool(self.anthropic_api_key),
             "openai":     bool(self.openai_api_key),
             "gemini":     bool(self.google_api_key),
             "openrouter": bool(self.openrouter_api_key),
+            "ollama":     self.ollama_base_url,  # always "configured" — shows URL
         }
 
 

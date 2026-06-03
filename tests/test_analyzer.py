@@ -100,7 +100,7 @@ Bob Jones: Sounds good.
 
 
 def test_provider_names_and_defaults():
-    assert set(PROVIDER_NAMES) == {"claude", "openai", "gemini", "openrouter"}
+    assert set(PROVIDER_NAMES) == {"claude", "openai", "gemini", "openrouter", "ollama"}
     assert all(v for v in DEFAULT_MODELS.values())
 
 
@@ -239,3 +239,35 @@ def test_openrouter_integration():
         verbose=True,
     )
     _assert_valid_analysis(analysis, "sprint-openrouter")
+
+
+def _ollama_running() -> bool:
+    """Return True if a local Ollama server is reachable."""
+    import urllib.request
+    try:
+        urllib.request.urlopen("http://localhost:11434", timeout=2)
+        return True
+    except Exception:
+        return False
+
+
+@pytest.mark.skipif(not _ollama_running(), reason="Ollama not running locally")
+def test_ollama_integration():
+    """Requires: ollama serve  +  ollama pull llama3.2 (or qwen2.5:7b)."""
+    from meeting_agent.agent.analyzer import TranscriptAnalyzer
+    analyzer = TranscriptAnalyzer(provider="ollama", model="llama3.2")
+    analysis = analyzer.analyze(
+        _make_transcript("sprint-ollama"),
+        meeting_title="Sprint Review",
+        verbose=True,
+    )
+    _assert_valid_analysis(analysis, "sprint-ollama")
+
+
+def test_ollama_provider_defaults():
+    """OllamaProvider should be constructable without any API key."""
+    from meeting_agent.providers.ollama_provider import OllamaProvider
+    p = OllamaProvider(model="qwen2.5:7b")
+    assert p.provider_name == "ollama"
+    assert p.model_name == "qwen2.5:7b"
+    assert str(p) == "ollama/qwen2.5:7b"
