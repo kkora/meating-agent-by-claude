@@ -104,4 +104,17 @@ class OllamaProvider(AIProvider):
         if text.startswith("```"):
             text = text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
 
-        return parse_analysis(json.loads(text), transcript.meeting_id)
+        if verbose:
+            preview = text[:300] + ("..." if len(text) > 300 else "")
+            print(f"  Raw response preview: {preview}")
+
+        try:
+            raw = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(
+                f"Ollama/{self._model} returned invalid JSON: {exc}\n"
+                f"Response preview: {text[:500]}\n"
+                "Try a larger or more capable model, e.g. --model qwen2.5:14b"
+            ) from exc
+
+        return parse_analysis(raw, transcript.meeting_id)

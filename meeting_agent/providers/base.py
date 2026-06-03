@@ -197,7 +197,27 @@ def build_user_message(
 
 
 def parse_analysis(raw: dict, fallback_id: str = "") -> MeetingAnalysis:
-    """Parse a raw JSON dict into a MeetingAnalysis Pydantic model."""
+    """Parse a raw JSON dict into a MeetingAnalysis Pydantic model.
+
+    Some local/smaller models wrap the output in an extra layer, e.g.:
+        {"meeting_analysis": {"notes": ..., "action_items": ...}}
+    This function unwraps one level automatically before parsing.
+    """
+    # Unwrap one nesting level if the model added an outer wrapper key
+    if "notes" not in raw:
+        inner = next(
+            (v for v in raw.values() if isinstance(v, dict) and "notes" in v),
+            None,
+        )
+        if inner is not None:
+            raw = inner
+        else:
+            raise ValueError(
+                f"AI response is missing the 'notes' field. "
+                f"Got top-level keys: {list(raw.keys())}. "
+                "The model may not support JSON mode — try a larger model or --provider claude."
+            )
+
     notes = MeetingNotes(**raw["notes"])
     action_items = [ActionItem(**a) for a in raw.get("action_items", [])]
     todos = [TodoItem(**t) for t in raw.get("todos", [])]
