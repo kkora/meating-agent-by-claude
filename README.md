@@ -17,7 +17,7 @@ Output is printed in the terminal and saved as `.json` + `.md` files.
 ## Supported AI Providers
 
 | Provider | Flag | Default model | Key needed |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Claude** (Anthropic) | `--provider claude` | `claude-opus-4-8` | `ANTHROPIC_API_KEY` |
 | **OpenAI** | `--provider openai` | `gpt-4o` | `OPENAI_API_KEY` |
 | **Gemini** (Google) | `--provider gemini` | `gemini-2.0-flash` | `GOOGLE_API_KEY` |
@@ -280,15 +280,19 @@ meeting-agent zoom [OPTIONS] MEETING_ID
 
 ## Model Reference
 
+Quality ratings are relative within each provider. Speed is approximate and varies with transcript length and load.
+
+---
+
 ### Claude (Anthropic)
 
-| Model | Speed | Best for |
-|---|---|---|
-| `claude-opus-4-8` | Slow | Best quality, long-horizon reasoning |
-| `claude-opus-4-7` | Slow | Previous Opus — strong agentic work |
-| `claude-opus-4-6` | Slow | Older Opus, still very capable |
-| `claude-sonnet-4-6` | Fast | Best speed/quality balance |
-| `claude-haiku-4-5` | Fastest | Simple transcripts, cost-sensitive |
+| Model | Speed | Quality | Context | Notes |
+| --- | --- | --- | --- | --- |
+| `claude-opus-4-8` ⭐ | ●●○○ | ★★★★★ | 1M | Best overall — default |
+| `claude-opus-4-7` | ●●○○ | ★★★★★ | 1M | Previous Opus, comparable quality |
+| `claude-opus-4-6` | ●●○○ | ★★★★☆ | 1M | Older Opus, still strong |
+| `claude-sonnet-4-6` | ●●●○ | ★★★★☆ | 1M | Best speed/quality balance |
+| `claude-haiku-4-5` | ●●●● | ★★★☆☆ | 200K | Fastest + cheapest, short transcripts |
 
 ```bash
 meeting-agent local transcript.vtt --provider claude --model claude-sonnet-4-6
@@ -299,32 +303,40 @@ meeting-agent local transcript.vtt --provider claude --model claude-haiku-4-5
 
 ### OpenAI
 
-| Model | Speed | Best for |
-|---|---|---|
-| `gpt-4o` | Fast | Best quality + speed balance |
-| `gpt-4o-mini` | Fastest | Cost-efficient, shorter transcripts |
-| `o1` | Slow | Deep reasoning tasks |
-| `o1-mini` | Medium | Reasoning on a budget |
-| `o3-mini` | Medium | Latest lightweight reasoning model |
+| Model | Speed | Quality | Context | Notes |
+| --- | --- | --- | --- | --- |
+| `gpt-4o` ⭐ | ●●●○ | ★★★★★ | 128K | Default — best quality + speed |
+| `gpt-4o-mini` | ●●●● | ★★★☆☆ | 128K | 15× cheaper than gpt-4o |
+| `gpt-4-turbo` | ●●○○ | ★★★★☆ | 128K | Previous flagship, strong |
+| `o1` | ●○○○ | ★★★★★ | 200K | Deep reasoning, very slow |
+| `o1-mini` | ●●○○ | ★★★★☆ | 128K | Reasoning on a budget |
+| `o1-preview` | ●○○○ | ★★★★★ | 128K | o1 preview, strong reasoning |
+| `o3-mini` | ●●○○ | ★★★★☆ | 200K | Latest compact reasoning model |
+| `o3-mini-high` | ●●○○ | ★★★★★ | 200K | o3-mini at high reasoning effort |
 
 ```bash
 meeting-agent local transcript.vtt --provider openai --model gpt-4o-mini
-meeting-agent local transcript.vtt --provider openai --model o1-mini
+meeting-agent local transcript.vtt --provider openai --model o3-mini
+meeting-agent local transcript.vtt --provider openai --model gpt-4-turbo
 ```
 
 ---
 
 ### Gemini (Google)
 
-| Model | Speed | Best for |
-|---|---|---|
-| `gemini-2.0-flash` | Fastest | Default — great quality/speed |
-| `gemini-2.0-flash-lite` | Fastest | Most cost-efficient |
-| `gemini-1.5-pro` | Medium | Long transcripts (1M token context) |
-| `gemini-1.5-flash` | Fast | Balanced quality and speed |
-| `gemini-1.5-flash-8b` | Fastest | Lightweight, shorter transcripts |
+| Model | Speed | Quality | Context | Notes |
+| --- | --- | --- | --- | --- |
+| `gemini-2.0-flash` ⭐ | ●●●● | ★★★★☆ | 1M | Default — fast, high quality |
+| `gemini-2.0-flash-lite` | ●●●● | ★★★☆☆ | 1M | Most cost-efficient |
+| `gemini-2.0-pro-exp` | ●●○○ | ★★★★★ | 2M | Experimental — best Gemini quality |
+| `gemini-2.5-flash-preview` | ●●●○ | ★★★★★ | 1M | Latest preview, strong reasoning |
+| `gemini-2.5-pro-preview` | ●●○○ | ★★★★★ | 2M | Top Gemini, 2M context |
+| `gemini-1.5-pro` | ●●○○ | ★★★★☆ | 2M | Stable, 2M context window |
+| `gemini-1.5-flash` | ●●●○ | ★★★★☆ | 1M | Balanced quality and speed |
+| `gemini-1.5-flash-8b` | ●●●● | ★★★☆☆ | 1M | Lightweight, short transcripts |
 
 ```bash
+meeting-agent local transcript.vtt --provider gemini --model gemini-2.5-pro-preview
 meeting-agent local transcript.vtt --provider gemini --model gemini-1.5-pro
 meeting-agent local transcript.vtt --provider gemini --model gemini-2.0-flash-lite
 ```
@@ -333,55 +345,94 @@ meeting-agent local transcript.vtt --provider gemini --model gemini-2.0-flash-li
 
 ### OpenRouter
 
-OpenRouter routes to 100+ models from different providers through one API key.
-Full model list: https://openrouter.ai/models
+Routes to 300+ models through one API key. Full list: [openrouter.ai/models](https://openrouter.ai/models)
 
-| Model | Provider | Notes |
-|---|---|---|
-| `anthropic/claude-opus-4-8` | Anthropic | Best quality |
-| `anthropic/claude-sonnet-4-6` | Anthropic | Fast + capable |
-| `openai/gpt-4o` | OpenAI | Strong all-rounder |
-| `openai/gpt-4o-mini` | OpenAI | Budget option |
-| `google/gemini-2.0-flash` | Google | Fast and cheap |
-| `google/gemini-pro-1.5` | Google | Long context |
-| `meta-llama/llama-3.3-70b-instruct` | Meta | Open-weight, good JSON |
-| `meta-llama/llama-3.1-8b-instruct` | Meta | Fast, small |
-| `mistralai/mistral-large` | Mistral | Strong European model |
-| `mistralai/mistral-small` | Mistral | Lightweight |
-| `qwen/qwen-2.5-72b-instruct` | Alibaba | Excellent at structured output |
-| `deepseek/deepseek-r1` | DeepSeek | Strong reasoning |
-| `deepseek/deepseek-chat` | DeepSeek | Fast, affordable |
-| `microsoft/phi-4` | Microsoft | Small but capable |
+| Model | Speed | Quality | Notes |
+| --- | --- | --- | --- |
+| `anthropic/claude-opus-4-8` ⭐ | ●●○○ | ★★★★★ | Best quality |
+| `anthropic/claude-sonnet-4-6` | ●●●○ | ★★★★☆ | Fast + capable |
+| `anthropic/claude-haiku-4-5` | ●●●● | ★★★☆☆ | Cheapest Claude |
+| `openai/gpt-4o` | ●●●○ | ★★★★★ | Strong all-rounder |
+| `openai/gpt-4o-mini` | ●●●● | ★★★☆☆ | Budget GPT |
+| `openai/o3-mini` | ●●○○ | ★★★★★ | Reasoning model |
+| `google/gemini-2.0-flash` | ●●●● | ★★★★☆ | Fast, cheap |
+| `google/gemini-2.5-pro-preview` | ●●○○ | ★★★★★ | Best Gemini |
+| `google/gemini-pro-1.5` | ●●○○ | ★★★★☆ | 2M context |
+| `meta-llama/llama-3.3-70b-instruct` | ●●●○ | ★★★★☆ | Best open Llama |
+| `meta-llama/llama-3.1-405b-instruct` | ●○○○ | ★★★★★ | Largest Llama |
+| `meta-llama/llama-3.1-8b-instruct` | ●●●● | ★★★☆☆ | Fast, cheap |
+| `mistralai/mistral-large` | ●●○○ | ★★★★☆ | Strong European model |
+| `mistralai/mistral-small` | ●●●● | ★★★☆☆ | Lightweight Mistral |
+| `mistralai/mixtral-8x22b-instruct` | ●●○○ | ★★★★☆ | Large MoE model |
+| `mistralai/mistral-nemo` | ●●●○ | ★★★★☆ | Compact, good quality |
+| `qwen/qwen-2.5-72b-instruct` | ●●○○ | ★★★★★ | Best JSON adherence |
+| `qwen/qwen-2.5-7b-instruct` | ●●●● | ★★★☆☆ | Fast Qwen |
+| `deepseek/deepseek-r1` | ●○○○ | ★★★★★ | Best reasoning, very slow |
+| `deepseek/deepseek-v3` | ●●●○ | ★★★★★ | Fast, top quality |
+| `deepseek/deepseek-chat` | ●●●○ | ★★★★☆ | Fast, affordable |
+| `microsoft/phi-4` | ●●●○ | ★★★★☆ | Small but very capable |
+| `microsoft/phi-3.5-mini-128k-instruct` | ●●●● | ★★★☆☆ | Ultra-lightweight |
+| `cohere/command-r-plus` | ●●○○ | ★★★★☆ | Strong for long docs |
+| `cohere/command-r` | ●●●○ | ★★★☆☆ | Lightweight Cohere |
+| `x-ai/grok-2` | ●●○○ | ★★★★☆ | xAI flagship |
+| `x-ai/grok-2-mini` | ●●●○ | ★★★☆☆ | Lighter Grok |
+| `perplexity/sonar-large` | ●●●○ | ★★★★☆ | Web search built-in |
 
 ```bash
-meeting-agent local transcript.vtt --provider openrouter --model google/gemini-2.0-flash
+meeting-agent local transcript.vtt --provider openrouter --model deepseek/deepseek-v3
 meeting-agent local transcript.vtt --provider openrouter --model qwen/qwen-2.5-72b-instruct
-meeting-agent local transcript.vtt --provider openrouter --model deepseek/deepseek-r1
+meeting-agent local transcript.vtt --provider openrouter --model meta-llama/llama-3.3-70b-instruct
+meeting-agent local transcript.vtt --provider openrouter --model x-ai/grok-2
 ```
 
 ---
 
 ### Ollama (local)
 
-Pull models with `ollama pull <model>` before use. Larger models follow the JSON schema more reliably.
+Pull a model first: `ollama pull <model>`. Larger models follow the JSON schema more reliably.
 
-| Model | Size | Best for |
-|---|---|---|
-| `llama3.2` | 2 GB | Default — fast, good quality |
-| `llama3.2:1b` | 1 GB | Fastest, basic summaries |
-| `llama3.1:8b` | 5 GB | Better quality |
-| `llama3.1:70b` | 40 GB | Near-GPT-4 quality |
-| `qwen2.5:7b` | 4 GB | Great JSON adherence |
-| `qwen2.5:14b` | 9 GB | Better structured output |
-| `qwen2.5:32b` | 20 GB | Best local quality |
-| `mistral` | 4 GB | Reliable, well-tested |
-| `mistral-nemo` | 7 GB | Improved Mistral |
-| `phi4` | 9 GB | Microsoft's compact model |
-| `phi3` | 2 GB | Lightweight, decent quality |
-| `gemma2` | 5 GB | Google's open model |
-| `gemma2:27b` | 16 GB | Larger Gemma |
-| `deepseek-r1:7b` | 4 GB | Reasoning model, small |
-| `deepseek-r1:14b` | 9 GB | Better reasoning |
+| Model | Size | Speed | Quality | Notes |
+| --- | --- | --- | --- | --- |
+| `llama3.2` ⭐ | 2 GB | ●●●● | ★★★☆☆ | Default — fast, good balance |
+| `llama3.2:1b` | 0.8 GB | ●●●● | ★★☆☆☆ | Smallest, basic summaries only |
+| `llama3.1:8b` | 5 GB | ●●●○ | ★★★☆☆ | Better than 3.2 |
+| `llama3.1:70b` | 40 GB | ●●○○ | ★★★★☆ | Near GPT-4 quality |
+| `llama3.1:405b` | 230 GB | ●○○○ | ★★★★★ | Best Llama quality |
+| `qwen2.5:3b` | 2 GB | ●●●● | ★★★☆☆ | Tiny but good JSON |
+| `qwen2.5:7b` | 4 GB | ●●●○ | ★★★★☆ | Great JSON adherence |
+| `qwen2.5:14b` | 9 GB | ●●●○ | ★★★★☆ | Recommended local model |
+| `qwen2.5:32b` | 20 GB | ●●○○ | ★★★★★ | Best local quality |
+| `qwen2.5:72b` | 47 GB | ●○○○ | ★★★★★ | Largest Qwen |
+| `mistral` | 4 GB | ●●●○ | ★★★☆☆ | Reliable, well-tested |
+| `mistral-nemo` | 7 GB | ●●●○ | ★★★★☆ | Improved Mistral |
+| `mistral-large` | 69 GB | ●○○○ | ★★★★★ | Best Mistral locally |
+| `mixtral:8x7b` | 26 GB | ●●○○ | ★★★★☆ | MoE, strong quality |
+| `phi4` | 9 GB | ●●●○ | ★★★★☆ | Microsoft's best compact |
+| `phi3.5` | 2 GB | ●●●● | ★★★☆☆ | Lightweight phi |
+| `phi3` | 2 GB | ●●●● | ★★★☆☆ | Older phi, decent |
+| `gemma2` | 5 GB | ●●●○ | ★★★☆☆ | Google's open model |
+| `gemma2:27b` | 16 GB | ●●○○ | ★★★★☆ | Larger Gemma |
+| `gemma3:4b` | 3 GB | ●●●● | ★★★☆☆ | Latest Gemma, compact |
+| `gemma3:12b` | 8 GB | ●●●○ | ★★★★☆ | Latest Gemma, balanced |
+| `gemma3:27b` | 17 GB | ●●○○ | ★★★★★ | Latest Gemma, best quality |
+| `deepseek-r1:7b` | 4 GB | ●●●○ | ★★★☆☆ | Reasoning, small |
+| `deepseek-r1:14b` | 9 GB | ●●○○ | ★★★★☆ | Better reasoning |
+| `deepseek-r1:32b` | 20 GB | ●○○○ | ★★★★★ | Strong reasoning locally |
+| `deepseek-v3` | 404 GB | ●○○○ | ★★★★★ | Largest DeepSeek (needs high VRAM) |
+| `codellama:7b` | 4 GB | ●●●○ | ★★★☆☆ | Technical meeting transcripts |
+| `codellama:34b` | 19 GB | ●●○○ | ★★★★☆ | Better code-focused analysis |
+| `command-r` | 35 GB | ●○○○ | ★★★★☆ | Cohere's long-context model |
+| `solar` | 7 GB | ●●●○ | ★★★☆☆ | Korean + English support |
+
+**Quick picks:**
+
+| Goal | Recommended |
+| --- | --- |
+| Best local quality | `qwen2.5:32b` |
+| Best balance (fast + quality) | `qwen2.5:14b` |
+| Lowest RAM (< 8 GB) | `qwen2.5:7b` |
+| Reasoning / complex meetings | `deepseek-r1:14b` |
+| Fastest (any quality) | `llama3.2:1b` or `phi3.5` |
 
 ```bash
 ollama pull qwen2.5:14b
@@ -389,9 +440,12 @@ meeting-agent local transcript.vtt --provider ollama --model qwen2.5:14b
 
 ollama pull deepseek-r1:14b
 meeting-agent local transcript.vtt --provider ollama --model deepseek-r1:14b -v
+
+ollama pull gemma3:12b
+meeting-agent local transcript.vtt --provider ollama --model gemma3:12b
 ```
 
-> **Tip:** If you get a `KeyError: 'notes'` error, the model ignored the JSON schema. Switch to a larger model (`qwen2.5:14b` or `qwen2.5:32b`) or a cloud provider.
+> **Tip:** If you get a `KeyError: 'notes'` error the model ignored the JSON schema. Switch to `qwen2.5:14b` or `qwen2.5:32b`, or use a cloud provider.
 
 ---
 
