@@ -7,8 +7,11 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    # Anthropic
-    anthropic_api_key: str = Field(..., alias="ANTHROPIC_API_KEY")
+    # AI providers — all optional; validated at runtime when selected
+    anthropic_api_key: Optional[str] = Field(default=None, alias="ANTHROPIC_API_KEY")
+    openai_api_key: Optional[str] = Field(default=None, alias="OPENAI_API_KEY")
+    google_api_key: Optional[str] = Field(default=None, alias="GOOGLE_API_KEY")
+    openrouter_api_key: Optional[str] = Field(default=None, alias="OPENROUTER_API_KEY")
 
     # Microsoft Teams
     azure_tenant_id: Optional[str] = Field(default=None, alias="AZURE_TENANT_ID")
@@ -32,6 +35,14 @@ class Settings(BaseSettings):
     @property
     def zoom_configured(self) -> bool:
         return all([self.zoom_account_id, self.zoom_client_id, self.zoom_client_secret])
+
+    def configured_providers(self) -> dict[str, bool]:
+        return {
+            "claude":     bool(self.anthropic_api_key),
+            "openai":     bool(self.openai_api_key),
+            "gemini":     bool(self.google_api_key),
+            "openrouter": bool(self.openrouter_api_key),
+        }
 
 
 @lru_cache(maxsize=1)

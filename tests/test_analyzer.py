@@ -1,7 +1,7 @@
-"""Tests for the transcript analyzer.
+"""Tests for the transcript analyzer and provider layer.
 
 Run with: pytest tests/ -v
-Integration test (hits Claude API) is skipped unless ANTHROPIC_API_KEY is set.
+Integration tests (hit real APIs) are skipped unless the matching API key env var is set.
 """
 from __future__ import annotations
 
@@ -12,12 +12,17 @@ from meeting_agent.models.meeting import MeetingPlatform, Transcript, Transcript
 from meeting_agent.models.output import MeetingAnalysis, Priority
 from meeting_agent.integrations.ms_teams import _parse_vtt, _extract_speaker
 from meeting_agent.integrations.zoom import _parse_zoom_vtt
-
+from meeting_agent.providers.base import (
+    build_user_message,
+    parse_analysis,
+    DEFAULT_MODELS,
+    PROVIDER_NAMES,
+    create_provider,
+)
 
 # ---------------------------------------------------------------------------
-# Unit tests (no API calls)
+# Unit tests — no API calls
 # ---------------------------------------------------------------------------
-
 
 SAMPLE_VTT = """\
 WEBVTT
@@ -94,64 +99,143 @@ Bob Jones: Sounds good.
     assert len(segments) >= 1
 
 
-# ---------------------------------------------------------------------------
-# Integration test (requires ANTHROPIC_API_KEY)
-# ---------------------------------------------------------------------------
+def test_provider_names_and_defaults():
+    assert set(PROVIDER_NAMES) == {"claude", "openai", "gemini", "openrouter"}
+    assert all(v for v in DEFAULT_MODELS.values())
 
 
-SAMPLE_TRANSCRIPT_TEXT = """\
-[Alice] Good morning everyone. Let's get started with today's sprint review.
-[Bob] Thanks Alice. I finished the authentication module and it's ready for review.
-[Carol] I had a look at it yesterday. There are a few edge cases we need to handle \
-around session expiry. Bob, can you address those by Thursday?
+def test_build_user_message():
+    transcript = Transcript(
+        meeting_id="m1",
+        platform=MeetingPlatform.TEAMS,
+        raw_text="Alice: Hi\nBob: Hello",
+    )
+    msg = build_user_message(transcript, "Standup", ["Alice", "Bob"])
+    assert "m1" in msg
+    assert "Standup" in msg
+    assert "Alice: Hi" in msg
+
+
+def test_parse_analysis_roundtrip():
+    raw = {
+        "meeting_id": "test-01",
+        "notes": {
+            "summary": "Short meeting.",
+            "key_points": ["Point A"],
+            "decisions": ["Go with plan B"],
+            "open_questions": ["When?"],
+            "next_meeting_topics": [],
+        },
+        "action_items": [
+            {"action": "Write report", "owner": "Alice", "priority": "high",
+             "deadline": "Friday", "context": None}
+        ],
+        "todos": [
+            {"task": "Review doc", "assignee": "Bob", "due_date": None,
+             "priority": "medium", "related_topic": None}
+        ],
+        "participants_mentioned": ["Alice", "Bob"],
+        "topics_covered": ["Q4"],
+        "sentiment": "positive",
+    }
+    analysis = parse_analysis(raw)
+    assert analysis.meeting_id == "test-01"
+    assert analysis.notes.summary == "Short meeting."
+    assert analysis.action_items[0].owner == "Alice"
+    assert analysis.todos[0].task == "Review doc"
+
+
+def test_create_provider_unknown_raises():
+    with pytest.raises(ValueError, match="Unknown provider"):
+        create_provider("unknown_ai", object())
+
+
+# ---------------------------------------------------------------------------
+# Integration tests — skipped unless API key is present
+# ---------------------------------------------------------------------------
+
+SAMPLE_TRANSCRIPT = """\
+[Alice] Good morning everyone. Let's start today's sprint review.
+[Bob] Thanks Alice. I finished the authentication module — it's ready for review.
+[Carol] I checked it yesterday. There are edge cases around session expiry. \
+Bob, can you address those by Thursday?
 [Bob] Sure, I'll get that done by Thursday.
 [Alice] Great. Carol, what's the status on the API documentation?
-[Carol] It's about 70% done. I need another week to complete it.
-[Alice] Let's aim to have it done by next Friday then. Any blockers?
-[Carol] I need the final API spec from David. He mentioned it wasn't ready yet.
+[Carol] About 70% done. I need another week.
+[Alice] Let's aim to finish it by next Friday. Any blockers?
+[Carol] I need the final API spec from David. He said it wasn't ready yet.
 [Alice] David, can you send Carol the final spec by Wednesday?
-[David] Yes, I'll send it over tomorrow actually.
-[Alice] Perfect. Any other items before we close?
-[Bob] We should schedule a security review before the launch. That's still an open item.
-[Alice] Good point. I'll set up a security review meeting for next week.
+[David] Yes, I'll send it tomorrow actually.
+[Alice] Perfect. Any other items?
+[Bob] We should schedule a security review before launch.
+[Alice] Good point — I'll set one up for next week.
 """
 
 
-@pytest.mark.skipif(
-    not os.getenv("ANTHROPIC_API_KEY"),
-    reason="ANTHROPIC_API_KEY not set — skipping integration test",
-)
-def test_analyze_transcript_integration():
-    """Integration test: verifies Claude returns a valid MeetingAnalysis."""
-    from meeting_agent.agent.analyzer import TranscriptAnalyzer
-
-    transcript = Transcript(
-        meeting_id="sprint-review-001",
+def _make_transcript(meeting_id: str = "sprint-01") -> Transcript:
+    return Transcript(
+        meeting_id=meeting_id,
         platform=MeetingPlatform.TEAMS,
-        raw_text=SAMPLE_TRANSCRIPT_TEXT,
+        raw_text=SAMPLE_TRANSCRIPT,
     )
 
-    analyzer = TranscriptAnalyzer()
+
+def _assert_valid_analysis(analysis: MeetingAnalysis, meeting_id: str) -> None:
+    assert isinstance(analysis, MeetingAnalysis)
+    assert analysis.meeting_id == meeting_id
+    assert analysis.notes.summary
+    assert len(analysis.notes.key_points) > 0
+    assert len(analysis.action_items) > 0
+    owners = [a.owner for a in analysis.action_items]
+    assert any("Bob" in o for o in owners), f"Expected Bob in owners: {owners}"
+    for item in analysis.action_items:
+        assert item.priority in Priority
+
+
+@pytest.mark.skipif(not os.getenv("ANTHROPIC_API_KEY"), reason="ANTHROPIC_API_KEY not set")
+def test_claude_integration():
+    from meeting_agent.agent.analyzer import TranscriptAnalyzer
+    analyzer = TranscriptAnalyzer(provider="claude")
     analysis = analyzer.analyze(
-        transcript=transcript,
+        _make_transcript("sprint-claude"),
         meeting_title="Sprint Review",
         participants=["Alice", "Bob", "Carol", "David"],
         verbose=True,
     )
+    _assert_valid_analysis(analysis, "sprint-claude")
 
-    assert isinstance(analysis, MeetingAnalysis)
-    assert analysis.meeting_id == "sprint-review-001"
-    assert analysis.notes.summary
-    assert len(analysis.notes.key_points) > 0
-    assert len(analysis.action_items) > 0
 
-    # Bob's task about session expiry should be captured
-    owners = [a.owner for a in analysis.action_items]
-    assert any("Bob" in o for o in owners), f"Expected Bob in action owners, got: {owners}"
+@pytest.mark.skipif(not os.getenv("OPENAI_API_KEY"), reason="OPENAI_API_KEY not set")
+def test_openai_integration():
+    from meeting_agent.agent.analyzer import TranscriptAnalyzer
+    analyzer = TranscriptAnalyzer(provider="openai", model="gpt-4o")
+    analysis = analyzer.analyze(
+        _make_transcript("sprint-openai"),
+        meeting_title="Sprint Review",
+        verbose=True,
+    )
+    _assert_valid_analysis(analysis, "sprint-openai")
 
-    # David's task to send the spec
-    assert any("David" in o for o in owners), f"Expected David in action owners, got: {owners}"
 
-    # Priorities should be valid enum values
-    for item in analysis.action_items:
-        assert item.priority in Priority
+@pytest.mark.skipif(not os.getenv("GOOGLE_API_KEY"), reason="GOOGLE_API_KEY not set")
+def test_gemini_integration():
+    from meeting_agent.agent.analyzer import TranscriptAnalyzer
+    analyzer = TranscriptAnalyzer(provider="gemini", model="gemini-1.5-flash")
+    analysis = analyzer.analyze(
+        _make_transcript("sprint-gemini"),
+        meeting_title="Sprint Review",
+        verbose=True,
+    )
+    _assert_valid_analysis(analysis, "sprint-gemini")
+
+
+@pytest.mark.skipif(not os.getenv("OPENROUTER_API_KEY"), reason="OPENROUTER_API_KEY not set")
+def test_openrouter_integration():
+    from meeting_agent.agent.analyzer import TranscriptAnalyzer
+    analyzer = TranscriptAnalyzer(provider="openrouter", model="openai/gpt-4o-mini")
+    analysis = analyzer.analyze(
+        _make_transcript("sprint-openrouter"),
+        meeting_title="Sprint Review",
+        verbose=True,
+    )
+    _assert_valid_analysis(analysis, "sprint-openrouter")

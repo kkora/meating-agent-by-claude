@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(New-Item -ItemType Directory -Force \"C:\\\\repos\\\\research\\\\meating-agent-by-claude\\\\meeting_agent\\\\providers\")",
+      "PowerShell(\"done\")"
+    ]
+  }
+}

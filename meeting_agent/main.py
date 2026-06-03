@@ -13,28 +13,49 @@ from rich.table import Table
 from .agent.meeting_agent import MeetingAgent
 from .models.meeting import MeetingPlatform
 from .models.output import MeetingAnalysis
+from .providers.base import DEFAULT_MODELS, PROVIDER_NAMES
 from .utils.config import get_settings
 
 app = typer.Typer(
     name="meeting-agent",
-    help="Claude-powered meeting transcript analyzer for MS Teams and Zoom.",
+    help="AI-powered meeting transcript analyzer — supports Claude, OpenAI, Gemini, and OpenRouter.",
     no_args_is_help=True,
 )
 console = Console()
 
+# ---------------------------------------------------------------------------
+# Shared CLI options (reused across commands)
+# ---------------------------------------------------------------------------
 
-def _print_analysis(analysis: MeetingAnalysis) -> None:
-    """Print a rich-formatted analysis report."""
-    console.print(Panel.fit(
-        f"[bold]{analysis.notes.summary}[/bold]",
-        title="[green]Meeting Summary[/green]",
-        border_style="green",
-    ))
+_PROVIDER_HELP = (
+    f"AI provider to use. Choices: {', '.join(PROVIDER_NAMES)}. "
+    "Default: claude"
+)
+_MODEL_HELP = (
+    "Model name override. Defaults per provider: "
+    + ", ".join(f"{k}={v}" for k, v in DEFAULT_MODELS.items())
+)
+
+
+def _make_agent(provider: str, model: Optional[str]) -> MeetingAgent:
+    settings = get_settings()
+    return MeetingAgent(settings, provider=provider, model=model)
+
+
+# ---------------------------------------------------------------------------
+# Output rendering
+# ---------------------------------------------------------------------------
+
+def _print_analysis(analysis: MeetingAnalysis, provider_info: str = "") -> None:
+    title = "[green]Meeting Summary[/green]"
+    if provider_info:
+        title += f" [dim]({provider_info})[/dim]"
+    console.print(Panel.fit(f"[bold]{analysis.notes.summary}[/bold]", title=title, border_style="green"))
 
     if analysis.notes.key_points:
         console.print("\n[bold cyan]Key Points[/bold cyan]")
-        for point in analysis.notes.key_points:
-            console.print(f"  • {point}")
+        for p in analysis.notes.key_points:
+            console.print(f"  • {p}")
 
     if analysis.notes.decisions:
         console.print("\n[bold yellow]Decisions[/bold yellow]")
@@ -43,20 +64,15 @@ def _print_analysis(analysis: MeetingAnalysis) -> None:
 
     if analysis.action_items:
         console.print("\n[bold red]Action Items[/bold red]")
-        table = Table(show_header=True, header_style="bold")
-        table.add_column("Action")
-        table.add_column("Owner")
-        table.add_column("Priority")
-        table.add_column("Deadline")
+        t = Table(show_header=True, header_style="bold")
+        t.add_column("Action")
+        t.add_column("Owner")
+        t.add_column("Priority")
+        t.add_column("Deadline")
         for item in sorted(analysis.action_items, key=lambda x: x.priority.value):
-            color = {"high": "red", "medium": "yellow", "low": "green"}[item.priority.value]
-            table.add_row(
-                item.action,
-                item.owner,
-                f"[{color}]{item.priority.value.upper()}[/{color}]",
-                item.deadline or "—",
-            )
-        console.print(table)
+            clr = {"high": "red", "medium": "yellow", "low": "green"}[item.priority.value]
+            t.add_row(item.action, item.owner, f"[{clr}]{item.priority.value.upper()}[/{clr}]", item.deadline or "—")
+        console.print(t)
 
     if analysis.todos:
         console.print("\n[bold blue]To-Do List[/bold blue]")
@@ -76,21 +92,27 @@ def _print_analysis(analysis: MeetingAnalysis) -> None:
         console.print(f"[dim]Sentiment: {analysis.sentiment}[/dim]")
 
 
+# ---------------------------------------------------------------------------
+# Commands
+# ---------------------------------------------------------------------------
+
 @app.command()
 def local(
     transcript: Path = typer.Argument(..., help="Path to VTT or plain-text transcript file"),
     meeting_id: str = typer.Option("local-meeting", help="Meeting identifier"),
     title: str = typer.Option("Meeting", help="Meeting title"),
     platform: MeetingPlatform = typer.Option(MeetingPlatform.TEAMS, help="Meeting platform"),
+    provider: str = typer.Option("claude", "--provider", "-p", help=_PROVIDER_HELP),
+    model: Optional[str] = typer.Option(None, "--model", "-m", help=_MODEL_HELP),
     output_dir: Optional[Path] = typer.Option(None, help="Directory to save output files"),
     save: bool = typer.Option(True, help="Save analysis to files"),
     verbose: bool = typer.Option(False, "--verbose", "-v"),
 ) -> None:
-    """Analyze a local transcript file."""
-    settings = get_settings()
-    agent = MeetingAgent(settings)
+    """Analyze a local transcript file (VTT or plain text)."""
+    agent = _make_agent(provider, model)
 
-    with console.status("[bold green]Analyzing transcript with Claude...[/bold green]"):
+    status_msg = f"[bold green]Analyzing with {agent._analyzer.provider_info}...[/bold green]"
+    with console.status(status_msg):
         analysis = agent.process_local_transcript(
             transcript_path=transcript,
             meeting_id=meeting_id,
@@ -99,8 +121,7 @@ def local(
             verbose=verbose,
         )
 
-    _print_analysis(analysis)
-
+    _print_analysis(analysis, agent._analyzer.provider_info)
     if save:
         path = agent.save_analysis(analysis, output_dir=output_dir)
         console.print(f"\n[green]✓ Report saved to {path}[/green]")
@@ -108,8 +129,10 @@ def local(
 
 @app.command()
 def teams(
-    user_id: str = typer.Argument(..., help="Azure AD user ID or email"),
+    user_id: str = typer.Argument(..., help="Azure AD user ID or UPN (email)"),
     meeting_id: str = typer.Argument(..., help="Teams online meeting ID"),
+    provider: str = typer.Option("claude", "--provider", "-p", help=_PROVIDER_HELP),
+    model: Optional[str] = typer.Option(None, "--model", "-m", help=_MODEL_HELP),
     output_dir: Optional[Path] = typer.Option(None),
     save: bool = typer.Option(True),
     verbose: bool = typer.Option(False, "--verbose", "-v"),
@@ -120,15 +143,15 @@ def teams(
         console.print("[red]MS Teams not configured. Set AZURE_* variables in .env[/red]")
         raise typer.Exit(1)
 
-    agent = MeetingAgent(settings)
+    agent = _make_agent(provider, model)
 
     async def run() -> MeetingAnalysis:
         return await agent.process_teams_meeting(user_id, meeting_id, verbose=verbose)
 
-    with console.status("[bold green]Fetching Teams transcript and analyzing...[/bold green]"):
+    with console.status(f"[bold green]Fetching Teams transcript → {agent._analyzer.provider_info}...[/bold green]"):
         analysis = asyncio.run(run())
 
-    _print_analysis(analysis)
+    _print_analysis(analysis, agent._analyzer.provider_info)
     if save:
         path = agent.save_analysis(analysis, output_dir=output_dir)
         console.print(f"\n[green]✓ Report saved to {path}[/green]")
@@ -137,6 +160,8 @@ def teams(
 @app.command()
 def zoom(
     meeting_id: str = typer.Argument(..., help="Zoom meeting ID"),
+    provider: str = typer.Option("claude", "--provider", "-p", help=_PROVIDER_HELP),
+    model: Optional[str] = typer.Option(None, "--model", "-m", help=_MODEL_HELP),
     output_dir: Optional[Path] = typer.Option(None),
     save: bool = typer.Option(True),
     verbose: bool = typer.Option(False, "--verbose", "-v"),
@@ -147,18 +172,44 @@ def zoom(
         console.print("[red]Zoom not configured. Set ZOOM_* variables in .env[/red]")
         raise typer.Exit(1)
 
-    agent = MeetingAgent(settings)
+    agent = _make_agent(provider, model)
 
     async def run() -> MeetingAnalysis:
         return await agent.process_zoom_meeting(meeting_id, verbose=verbose)
 
-    with console.status("[bold green]Fetching Zoom transcript and analyzing...[/bold green]"):
+    with console.status(f"[bold green]Fetching Zoom transcript → {agent._analyzer.provider_info}...[/bold green]"):
         analysis = asyncio.run(run())
 
-    _print_analysis(analysis)
+    _print_analysis(analysis, agent._analyzer.provider_info)
     if save:
         path = agent.save_analysis(analysis, output_dir=output_dir)
         console.print(f"\n[green]✓ Report saved to {path}[/green]")
+
+
+@app.command()
+def providers() -> None:
+    """Show all supported AI providers and their configuration status."""
+    settings = get_settings()
+    status = settings.configured_providers()
+
+    t = Table(title="AI Providers", show_header=True, header_style="bold")
+    t.add_column("Provider", style="bold")
+    t.add_column("Status")
+    t.add_column("Default Model")
+    t.add_column("Example --model values")
+
+    examples = {
+        "claude":     "claude-opus-4-8, claude-sonnet-4-6, claude-haiku-4-5",
+        "openai":     "gpt-4o, gpt-4o-mini, o1-mini",
+        "gemini":     "gemini-1.5-pro, gemini-1.5-flash, gemini-2.0-flash",
+        "openrouter": "openai/gpt-4o, google/gemini-pro, meta-llama/llama-3.1-70b-instruct",
+    }
+    for name, configured in status.items():
+        icon = "[green]✓ configured[/green]" if configured else "[red]✗ missing key[/red]"
+        t.add_row(name, icon, DEFAULT_MODELS[name], examples[name])
+
+    console.print(t)
+    console.print("\n[dim]Set keys in .env — see .env.example for variable names.[/dim]")
 
 
 def main() -> None:
