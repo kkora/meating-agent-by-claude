@@ -137,7 +137,7 @@ Return ONLY a valid JSON object — no text before or after it — with this str
 DEFAULT_MODELS: dict[str, str] = {
     "claude":      "claude-opus-4-8",
     "openai":      "gpt-4o",
-    "gemini":      "gemini-1.5-pro",
+    "gemini":      "gemini-2.0-flash",
     "openrouter":  "anthropic/claude-opus-4-8",
     "ollama":      "llama3.2",
 }

@@ -1,10 +1,14 @@
-"""Google Gemini provider — gemini-1.5-pro, gemini-1.5-flash, gemini-2.0-flash, etc."""
+"""Google Gemini provider — gemini-2.0-flash, gemini-1.5-pro, gemini-1.5-flash, etc.
+
+Uses the current google-genai SDK (google-generativeai is deprecated/EOL).
+"""
 from __future__ import annotations
 
 import json
 from typing import Optional
 
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 
 from ..models.meeting import Transcript
 from ..models.output import MeetingAnalysis
@@ -12,17 +16,9 @@ from .base import AIProvider, SYSTEM_PROMPT_WITH_SCHEMA, build_user_message, par
 
 
 class GeminiProvider(AIProvider):
-    def __init__(self, api_key: str, model: str = "gemini-1.5-pro") -> None:
-        genai.configure(api_key=api_key)
+    def __init__(self, api_key: str, model: str = "gemini-2.0-flash") -> None:
+        self._client = genai.Client(api_key=api_key)
         self._model_name = model
-        self._model = genai.GenerativeModel(
-            model_name=model,
-            generation_config=genai.GenerationConfig(
-                response_mime_type="application/json",
-                temperature=0,
-            ),
-            system_instruction=SYSTEM_PROMPT_WITH_SCHEMA,
-        )
 
     @property
     def provider_name(self) -> str:
@@ -44,12 +40,20 @@ class GeminiProvider(AIProvider):
         if verbose:
             print(f"  [{self}] Sending {len(transcript.full_text):,} chars...")
 
-        response = self._model.generate_content(user_content)
+        response = self._client.models.generate_content(
+            model=self._model_name,
+            contents=user_content,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_PROMPT_WITH_SCHEMA,
+                response_mime_type="application/json",
+                temperature=0,
+            ),
+        )
 
         if not response.text:
             raise RuntimeError("Gemini returned an empty response")
 
-        if verbose and hasattr(response, "usage_metadata"):
+        if verbose and response.usage_metadata:
             u = response.usage_metadata
             print(
                 f"  Tokens — input: {u.prompt_token_count}, "

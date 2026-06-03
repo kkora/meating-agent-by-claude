@@ -60,7 +60,7 @@ def _print_analysis(analysis: MeetingAnalysis, provider_info: str = "") -> None:
     if analysis.notes.decisions:
         console.print("\n[bold yellow]Decisions[/bold yellow]")
         for d in analysis.notes.decisions:
-            console.print(f"  ✓ {d}")
+            console.print(f"  [green]+[/green] {d}")
 
     if analysis.action_items:
         console.print("\n[bold red]Action Items[/bold red]")
@@ -79,7 +79,7 @@ def _print_analysis(analysis: MeetingAnalysis, provider_info: str = "") -> None:
         for todo in analysis.todos:
             assignee = f" → {todo.assignee}" if todo.assignee else ""
             due = f" (due {todo.due_date})" if todo.due_date else ""
-            console.print(f"  ☐ [{todo.priority.value.upper()}] {todo.task}{assignee}{due}")
+            console.print(f"  [ ] [{todo.priority.value.upper()}] {todo.task}{assignee}{due}")
 
     if analysis.notes.open_questions:
         console.print("\n[bold magenta]Open Questions[/bold magenta]")
@@ -201,15 +201,15 @@ def providers() -> None:
     examples = {
         "claude":     "claude-opus-4-8, claude-sonnet-4-6, claude-haiku-4-5",
         "openai":     "gpt-4o, gpt-4o-mini, o1-mini",
-        "gemini":     "gemini-1.5-pro, gemini-1.5-flash, gemini-2.0-flash",
+        "gemini":     "gemini-2.0-flash, gemini-1.5-pro, gemini-1.5-flash",
         "openrouter": "openai/gpt-4o, google/gemini-pro, meta-llama/llama-3.1-70b-instruct",
         "ollama":     "llama3.2, qwen2.5:7b, qwen2.5:14b, mistral, phi3, gemma2",
     }
     for name, value in status.items():
         if name == "ollama":
-            icon = f"[green]✓ local[/green] [dim]({value})[/dim]"
+            icon = f"[green]local[/green] [dim]({value})[/dim]"
         else:
-            icon = "[green]✓ configured[/green]" if value else "[red]✗ missing key[/red]"
+            icon = "[green]configured[/green]" if value else "[red]missing key[/red]"
         t.add_row(name, icon, DEFAULT_MODELS[name], examples[name])
 
     console.print(t)
